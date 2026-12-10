@@ -5,7 +5,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..constants import CONTRIBUTOR_ROLES, ROLE_RANK, Role, UserStatus
+from ..constants import CONTRIBUTOR_ROLES, ROLE_LABELS, ROLE_RANK, Role, UserStatus
 from ..models import LoginAttempt, Setting, User
 from ..models import Assignment
 from ..security import PLACEHOLDER_PASSWORDS, WeakPasswordError, hash_password, validate_new_password, verify_password
@@ -62,6 +62,37 @@ def register_designer(session: Session, telegram_id: int, name: str, username: s
         return existing
     user = User(telegram_id=telegram_id, name=name, username=username, role=Role.DESIGNER, status=UserStatus.ACTIVE)
     session.add(user)
+    session.flush()
+    return user
+
+
+MAX_TELEGRAM_USER_ID = 2**52  # the Bot API documents user ids as having at most 52 significant bits
+MAX_ADDED_NAME_LENGTH = 128
+
+
+def add_user(session: Session, telegram_id: int, name: str, super_admin_id: int) -> User:
+    """Add a person by Telegram ID without the access password (Super Admin only). They start as a Designer.
+
+    The name is a placeholder until they first message the bot, when their Telegram name replaces it.
+    """
+    if not 0 < telegram_id < MAX_TELEGRAM_USER_ID:
+        raise UserError("That isn't a person's Telegram ID. It should be a positive number like 45887647 (group IDs start with a minus sign).")
+    if telegram_id == super_admin_id:
+        raise UserError("That is the Super Admin's own Telegram ID.")
+    name = " ".join(name.split())
+    if not name:
+        raise UserError("Add a name after the ID, e.g. 45887647 Qilin.")
+    if len(name) > MAX_ADDED_NAME_LENGTH:
+        raise UserError(f"That name is too long (at most {MAX_ADDED_NAME_LENGTH} characters).")
+    existing = session.get(User, telegram_id)
+    if existing is not None:
+        if existing.status == UserStatus.REVOKED:
+            raise UserError(f"{existing.display_name} is already in the list but revoked. Open them in /users and tap Restore access.")
+        raise UserError(f"{existing.display_name} is already registered as {ROLE_LABELS[existing.role]}.")
+    user = User(telegram_id=telegram_id, name=name, username=None, role=Role.DESIGNER, status=UserStatus.ACTIVE)
+    session.add(user)
+    # A person locked out by wrong passwords would otherwise stay locked although they no longer need one.
+    clear_login_attempts(session, telegram_id)
     session.flush()
     return user
 

@@ -40,6 +40,8 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         return
     if kind == "new_password":
         await admin.handle_new_password(update, context, actor)
+    elif kind == "add_user":
+        await admin.handle_add_user(update, context, actor)
     elif kind == "project_name":
         await projects.handle_project_name(update, context, actor)
     elif kind == "collection_name":
