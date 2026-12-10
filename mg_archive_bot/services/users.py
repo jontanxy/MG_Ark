@@ -76,12 +76,12 @@ def add_user(session: Session, telegram_id: int, name: str, super_admin_id: int)
     The name is a placeholder until they first message the bot, when their Telegram name replaces it.
     """
     if not 0 < telegram_id < MAX_TELEGRAM_USER_ID:
-        raise UserError("That isn't a person's Telegram ID. It should be a positive number like 45887647 (group IDs start with a minus sign).")
+        raise UserError("That isn't a person's Telegram ID. It should be a positive number like 123456789 (group IDs start with a minus sign).")
     if telegram_id == super_admin_id:
         raise UserError("That is the Super Admin's own Telegram ID.")
     name = " ".join(name.split())
     if not name:
-        raise UserError("Add a name after the ID, e.g. 45887647 Qilin.")
+        raise UserError("Add a name after the ID, e.g. 123456789 Sarah Lim.")
     if len(name) > MAX_ADDED_NAME_LENGTH:
         raise UserError(f"That name is too long (at most {MAX_ADDED_NAME_LENGTH} characters).")
     existing = session.get(User, telegram_id)

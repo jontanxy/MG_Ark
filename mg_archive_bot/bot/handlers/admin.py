@@ -97,7 +97,7 @@ async def handle_new_password(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 
 ADD_USER_PROMPT = (
-    "➕ <b>Add a user</b>\n\nSend their <b>Telegram ID</b> and <b>name</b>, e.g. <code>45887647 Qilin</code>.\n"
+    "➕ <b>Add a user</b>\n\nSend their <b>Telegram ID</b> and <b>name</b>, e.g. <code>123456789 Sarah Lim</code>.\n"
     "They join as a Designer and won't need the access password. Double-check the ID: whoever owns it gets access.\n"
     "/cancel to abort."
 )
@@ -113,7 +113,7 @@ async def handle_add_user(update: Update, context: ContextTypes.DEFAULT_TYPE, ac
     telegram_id = parse_int(raw_id) if raw_id.isascii() else None  # "²".isdigit() is True but int() rejects it
     if telegram_id is None:
         await update.message.reply_text(
-            "❌ Start with the Telegram ID (numbers only), then the name, e.g. <code>45887647 Qilin</code>. Try again or /cancel."
+            "❌ Start with the Telegram ID (numbers only), then the name, e.g. <code>123456789 Sarah Lim</code>. Try again or /cancel."
         )
         return
     with session_scope() as session:

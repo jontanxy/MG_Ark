@@ -284,26 +284,26 @@ async def test_admin_can_revoke_group_and_manage_users(harness, authorised_group
 @pytest.mark.asyncio
 async def test_super_admin_adds_a_user_by_telegram_id(harness):
     bot = harness.bot
-    newcomer = FakeUser(45887647, "Qi", "Lin", username="qilin")
+    newcomer = FakeUser(123456789, "Sarah", "Lim", username="sarahlim")
     await harness.command(ADMIN, "/users")
     assert ("➕ Add user", "ad:add") in harness.buttons(bot.last_markup(ADMIN.id))
     await harness.press(ADMIN, "ad:add")
     assert "Telegram ID" in bot.last(ADMIN.id)["text"]
 
-    await harness.text(ADMIN, "45887647   Qilin")
+    await harness.text(ADMIN, "123456789   Sarah")
     reply = bot.last(ADMIN.id)["text"]
-    assert "<b>Qilin</b> added as a Designer" in reply and "Role: Designer" in reply and "<code>45887647</code>" in reply
-    assert ("⬆️ Make Team Lead", "ad:u:45887647:role:TEAM_LEAD") in harness.buttons(bot.last_markup(ADMIN.id))
+    assert "<b>Sarah</b> added as a Designer" in reply and "Role: Designer" in reply and "<code>123456789</code>" in reply
+    assert ("⬆️ Make Team Lead", "ad:u:123456789:role:TEAM_LEAD") in harness.buttons(bot.last_markup(ADMIN.id))
     assert menu_for(bot, newcomer.id) == VIEWER_MENU
     with session_scope() as s:
         added = user_service.get_user(s, newcomer.id)
-        assert added.role == Role.DESIGNER and added.is_active and added.name == "Qilin"
+        assert added.role == Role.DESIGNER and added.is_active and added.name == "Sarah"
         assert newcomer.id in {u.telegram_id for u in user_service.list_assignable_users(s)}
 
     # the prompt is finished: the next text is a search again, not another ID
-    await harness.text(ADMIN, "45887648 Someone")
+    await harness.text(ADMIN, "123456780 Someone")
     with session_scope() as s:
-        assert user_service.get_user(s, 45887648) is None
+        assert user_service.get_user(s, 123456780) is None
 
     # no password: /start welcomes them, re-pushes the menu and their Telegram name replaces the placeholder
     bot.commands.clear()
@@ -312,7 +312,7 @@ async def test_super_admin_adds_a_user_by_telegram_id(harness):
     assert menu_for(bot, newcomer.id) == VIEWER_MENU
     await harness.command(newcomer, "/whoami")
     with session_scope() as s:
-        assert user_service.get_user(s, newcomer.id).name == "Qi Lin"
+        assert user_service.get_user(s, newcomer.id).name == "Sarah Lim"
 
 
 @pytest.mark.asyncio
@@ -323,13 +323,13 @@ async def test_add_user_refuses_bad_input_and_keeps_asking(harness):
         user_service.revoke_user(s, STRANGER.id, SUPER_ADMIN_ID)
     await harness.press(ADMIN, "ad:add")
     cases = [
-        ("Qilin 45887647", "Start with the Telegram ID"),
-        ("²45887647 Qilin", "Start with the Telegram ID"),
-        ("45887647", "Add a name after the ID"),
+        ("Sarah 123456789", "Start with the Telegram ID"),
+        ("²123456789 Sarah", "Start with the Telegram ID"),
+        ("123456789", "Add a name after the ID"),
         ("-1001234 Team chat", "isn't a person's Telegram ID"),
         ("0 Nobody", "isn't a person's Telegram ID"),
         (f"{2**52} Huge", "isn't a person's Telegram ID"),
-        (f"45887647 {'x' * 129}", "too long"),
+        (f"123456789 {'x' * 129}", "too long"),
         (f"{SUPER_ADMIN_ID} Me", "Super Admin's own"),
         (f"{DESIGNER.id} Dee", "already registered as Designer"),
         (f"{STRANGER.id} Ran", "revoked. Open them in /users and tap Restore access"),
@@ -339,13 +339,13 @@ async def test_add_user_refuses_bad_input_and_keeps_asking(harness):
         assert expected in bot.last(ADMIN.id)["text"], text
         assert "Try again or /cancel" in bot.last(ADMIN.id)["text"], text
     with session_scope() as s:
-        assert user_service.get_user(s, 45887647) is None
+        assert user_service.get_user(s, 123456789) is None
         assert user_service.get_user(s, STRANGER.id).status.value == "REVOKED"
     # still asking after every refusal, until /cancel
     await harness.command(ADMIN, "/cancel")
-    await harness.text(ADMIN, "45887647 Qilin")
+    await harness.text(ADMIN, "123456789 Sarah")
     with session_scope() as s:
-        assert user_service.get_user(s, 45887647) is None
+        assert user_service.get_user(s, 123456789) is None
 
 
 @pytest.mark.asyncio
@@ -353,9 +353,9 @@ async def test_only_the_super_admin_can_add_users(harness):
     bot = harness.bot
     q = await harness.press(LEAD, "ad:add")
     assert q.answers and q.answers[-1][1] is True  # refused with an alert
-    await harness.text(LEAD, "45887647 Qilin")
+    await harness.text(LEAD, "123456789 Sarah")
     with session_scope() as s:
-        assert user_service.get_user(s, 45887647) is None
+        assert user_service.get_user(s, 123456789) is None
     assert "Add a user" not in " ".join(bot.texts(LEAD.id))
 
 
@@ -363,10 +363,10 @@ async def test_only_the_super_admin_can_add_users(harness):
 async def test_adding_a_locked_out_person_lifts_the_lock(harness, settings):
     with session_scope() as s:
         for _ in range(settings.login_max_failures):
-            user_service.record_failed_login(s, 45887647, settings.login_max_failures, settings.login_lockout_minutes)
-        assert user_service.lock_remaining_seconds(s, 45887647) > 0
-        user_service.add_user(s, 45887647, "Qilin", SUPER_ADMIN_ID)
-        assert user_service.lock_remaining_seconds(s, 45887647) == 0
+            user_service.record_failed_login(s, 123456789, settings.login_max_failures, settings.login_lockout_minutes)
+        assert user_service.lock_remaining_seconds(s, 123456789) > 0
+        user_service.add_user(s, 123456789, "Sarah", SUPER_ADMIN_ID)
+        assert user_service.lock_remaining_seconds(s, 123456789) == 0
 
 
 @pytest.mark.asyncio
