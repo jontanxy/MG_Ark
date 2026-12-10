@@ -27,7 +27,10 @@ log = logging.getLogger(__name__)
 
 def _users_text(users: list[User]) -> str:
     active = sum(1 for u in users if u.status == UserStatus.ACTIVE)
-    return f"👥 <b>Authorised users</b> — {active} active, {len(users) - active} revoked\n\nTap a user to manage them."
+    return (
+        f"👥 <b>Authorised users</b> — {active} active, {len(users) - active} revoked\n\n"
+        "Tap a user to manage them, or ➕ Add user to add someone by Telegram ID."
+    )
 
 
 def _user_card(user: User, context: ContextTypes.DEFAULT_TYPE) -> str:
@@ -93,6 +96,45 @@ async def handle_new_password(update: Update, context: ContextTypes.DEFAULT_TYPE
     log.info("Access password changed by %s", actor.telegram_id)
 
 
+ADD_USER_PROMPT = (
+    "➕ <b>Add a user</b>\n\nSend their <b>Telegram ID</b> and <b>name</b>, e.g. <code>123456789 Sarah Lim</code>.\n"
+    "They join as a Designer and won't need the access password. Double-check the ID: whoever owns it gets access.\n"
+    "/cancel to abort."
+)
+
+
+async def handle_add_user(update: Update, context: ContextTypes.DEFAULT_TYPE, actor: User) -> None:
+    if actor.role != Role.SUPER_ADMIN:
+        clear_prompt(context)
+        await update.message.reply_text("Only the Super Admin can add users.")
+        return
+    settings = settings_of(context)
+    raw_id, _, name = " ".join((update.message.text or "").split()).partition(" ")
+    telegram_id = parse_int(raw_id) if raw_id.isascii() else None  # "²".isdigit() is True but int() rejects it
+    if telegram_id is None:
+        await update.message.reply_text(
+            "❌ Start with the Telegram ID (numbers only), then the name, e.g. <code>123456789 Sarah Lim</code>. Try again or /cancel."
+        )
+        return
+    with session_scope() as session:
+        try:
+            user = user_service.add_user(session, telegram_id, name, settings.super_admin_telegram_id)
+        except user_service.UserError as exc:
+            await update.message.reply_text(f"❌ {esc(str(exc))} Try again or /cancel.")
+            return
+        session.commit()
+        clear_prompt(context)
+        log.info("User %s added by the Super Admin %s", telegram_id, actor.telegram_id)
+        # Telegram may refuse a menu for someone who has never opened the bot; /start pushes it again.
+        await apply_user_commands(context.bot, user.telegram_id, user.role)
+        await update.message.reply_text(
+            f"✅ <b>{esc(user.display_name)}</b> added as a Designer.\n"
+            "Ask them to open the bot and tap <b>Start</b>. No password needed. "
+            "Once they do, the name shown here becomes their Telegram name.\n\n" + _user_card(user, context),
+            reply_markup=user_card_keyboard(user, settings.super_admin_telegram_id),
+        )
+
+
 @require(Role.SUPER_ADMIN)
 async def admin_callback(update: Update, context: ContextTypes.DEFAULT_TYPE, actor: User) -> None:
     # A callback query may be answered exactly once (Telegram rejects a second answerCallbackQuery),
@@ -105,6 +147,11 @@ async def admin_callback(update: Update, context: ContextTypes.DEFAULT_TYPE, act
             users = user_service.list_users(session)
             await query.answer()
             await safe_edit(update, _users_text(users), users_list_keyboard(users))
+            return
+        if parts[1] == "add":
+            set_prompt(context, "add_user")
+            await query.answer()
+            await context.bot.send_message(actor.telegram_id, ADD_USER_PROMPT)
             return
         if parts[1] == "groups":
             groups = group_service.list_groups(session)

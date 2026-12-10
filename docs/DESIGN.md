@@ -29,7 +29,7 @@ mg_archive_bot/
   security.py            scrypt password hashing, provisioning tokens
   services/
     drive.py             DriveClient protocol + GoogleDriveClient (sync, run in threads)
-    users.py             registration, roles, revoke/restore, login lockout
+    users.py             registration, adding by Telegram ID, roles, revoke/restore, login lockout
     groups.py            MG groups + provisioning tokens
     projects.py          project creation, folder tree, metadata, assignments, state transitions
     validation.py        Drive-is-truth validation → report + status transition
@@ -183,7 +183,7 @@ Each result:
 | **Lights** (extra role): search + Preview only — no Open Archive / Details / Files (buttons hidden and callbacks refused), no group `/files`, never assignable | — | — | preview-only |
 | /newproject, /projects, project menu (validate, announce, remind, assign, metadata, previews, verify, reopen) | ✔ | ✔ (mutating actions only on projects they lead; read-only elsewhere) | ✖ |
 | /creategroup (provisioning token) | ✔ | ✔ | ✖ |
-| /setpassword, /users, /groups, revoke/restore user, set role, revoke group | ✔ | ✖ | ✖ |
+| /setpassword, /users, /groups, add user, revoke/restore user, set role, revoke group | ✔ | ✖ | ✖ |
 
 * Super Admin = `SUPER_ADMIN_TELEGRAM_ID` from `.env`, auto-registered, cannot be revoked/demoted.
 * Every private-chat handler requires an ACTIVE user (except /start and the password step).
@@ -196,7 +196,9 @@ Each result:
 
 ## 9. Authentication flow
 
-`/start` (private): known ACTIVE → menu · REVOKED → denied (password cannot re-register) · unknown → "Enter access password". Password message is deleted after reading (best effort). Correct → user created as DESIGNER/ACTIVE. Wrong → count; after 5 failures lock for 15 min. Password hash = scrypt (stdlib) with random salt. Initial password from `INITIAL_ACCESS_PASSWORD`, only used to seed the DB once; `/setpassword` (Super Admin) rotates it.
+`/start` (private): known ACTIVE → menu (and re-push their command menu) · REVOKED → denied (password cannot re-register) · unknown → "Enter access password". Password message is deleted after reading (best effort). Correct → user created as DESIGNER/ACTIVE. Wrong → count; after 5 failures lock for 15 min. Password hash = scrypt (stdlib) with random salt. Initial password from `INITIAL_ACCESS_PASSWORD`, only used to seed the DB once; `/setpassword` (Super Admin) rotates it.
+
+Adding by ID: `/users` → **➕ Add user** (`ad:add`, Super Admin only) prompts for `<telegram id> <name>` and creates a DESIGNER/ACTIVE user with no password step; it clears any login lockout for that ID. Refused: non-positive or ≥ 2⁵² IDs (groups are negative), the Super Admin's ID, an existing user (revoked ones are pointed to Restore access), and an empty or > 128-character name. The bot cannot check who owns an ID, so the prompt tells the Super Admin to double-check it. The typed name is replaced by the Telegram name on the person's first update.
 
 ## 10. MG Group provisioning
 
