@@ -39,6 +39,8 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await update.message.reply_text(
             f"👋 Welcome back, <b>{esc(actor.display_name)}</b> ({ROLE_LABELS[actor.role]}).\n\n" + help_text(actor, private=True)
         )
+        # Someone the Super Admin added by ID arrives here on their first /start, before any menu could reach them.
+        await apply_user_commands(context.bot, actor.telegram_id, actor.role)
         return
     if not may_reply_to_unregistered(context, update.effective_user.id):
         return

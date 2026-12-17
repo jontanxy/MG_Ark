@@ -214,6 +214,7 @@ def users_list_keyboard(users: list[User]) -> InlineKeyboardMarkup:
     for u in users[:MAX_USER_BUTTONS]:
         flag = "🚫 " if u.status != UserStatus.ACTIVE else ""
         rows.append([_btn(f"{flag}{u.display_name} · {ROLE_LABELS[u.role]}", f"ad:u:{u.telegram_id}")])
+    rows.append([_btn("➕ Add user", "ad:add")])
     return InlineKeyboardMarkup(rows)
 
 
